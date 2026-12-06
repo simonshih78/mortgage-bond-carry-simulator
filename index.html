@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>侍其資本 SHAKYA CAPITAL｜科目四房貸長債 Carry 模型 v2.3</title>
+  <!-- 全部依賴改為本地檔案並固定版本，可完全離線執行 -->
+  <script src="vendor/tailwind.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif; }
+    .mono { font-family: 'JetBrains Mono',Consolas,'Courier New',monospace; }
+    input[type=range] { accent-color:#3b82f6; width:100%; }
+    .inp { width:100%; background:#020617; border:1px solid #1e293b; border-radius:.5rem; padding:.3rem .55rem; font-size:.75rem; color:#fff; }
+    .inp:focus { outline:none; border-color:#3b82f6; }
+    .lbl { font-size:11px; color:#94a3b8; display:block; margin-bottom:.2rem; }
+    .card { background:#0f172a; border:1px solid #1e293b; border-radius:.75rem; padding:1.1rem; }
+    .sec { font-size:.75rem; font-weight:700; letter-spacing:.03em; padding-top:.75rem; border-top:1px solid #1e293b; }
+    .badge { font-size:10px; padding:1px 6px; border-radius:4px; border:1px solid; white-space:nowrap; }
+    .scn { font-size:11px; padding:.3rem .5rem; border-radius:.4rem; background:#1e293b; border:1px solid #334155; color:#e2e8f0; cursor:pointer; }
+    .scn:hover { background:#334155; }
+    .row { display:grid; grid-template-columns: 1fr 110px 110px; gap:.5rem; padding:.3rem 0; border-bottom:1px solid rgba(30,41,59,.6); font-size:.75rem; }
+    table.src td, table.src th { padding:.45rem .5rem; border-bottom:1px solid #1e293b; vertical-align:top; font-size:11.5px; }
+    @media print { header, #controls, .noprint { display:none !important; } body { background:#fff; color:#000; } }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50 px-6 py-3 flex flex-wrap justify-between items-center gap-3">
+    <div class="flex items-center gap-3">
+      <div class="p-2 bg-blue-600/20 border border-blue-500/30 rounded-lg text-blue-400"><i data-lucide="layers" class="w-6 h-6"></i></div>
+      <div>
+        <h1 class="text-lg font-bold text-white flex flex-wrap items-center gap-2">科目四房貸 × 美元長債 Carry 模型
+          <span class="badge bg-emerald-500/15 text-emerald-300 border-emerald-500/30">v2.3 機構校正版</span>
+          <span class="badge bg-amber-500/15 text-amber-300 border-amber-500/30">侍其資本 SHAKYA CAPITAL</span></h1>
+        <p class="text-xs text-slate-400">原屋週轉金 • 寬限期斷崖 • 兩層槓桿 • 熱力矩陣 • 2020-2025 含央行升息債災回測 • 季度強制減倉蒙地卡羅 • 法規來源可查證</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2 noprint">
+      <a href="https://simonshih78.github.io/" class="scn flex items-center gap-1 border-slate-600 text-slate-200"><i data-lucide="home" class="w-3.5 h-3.5"></i>研究總目錄</a>
+      <a href="#hm-card" class="scn flex items-center gap-1 border-blue-500/40 text-blue-300"><i data-lucide="grid" class="w-3.5 h-3.5"></i>壓力熱力矩陣</a>
+      <a href="#phase3-sec" class="scn flex items-center gap-1 border-amber-500/40 text-amber-300"><i data-lucide="history" class="w-3.5 h-3.5"></i>歷史回測 &amp; 蒙地卡羅</a>
+      <a href="#sources" class="scn flex items-center gap-1"><i data-lucide="book-open-check" class="w-3.5 h-3.5"></i>來源 Dashboard</a>
+      <button id="btn-share" class="scn flex items-center gap-1"><i data-lucide="link" class="w-3.5 h-3.5"></i>複製試算連結</button>
+      <button id="btn-reset" class="scn flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>重設預設值</button>
+      <button id="btn-csv" class="scn flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5"></i>匯出 CSV</button>
+      <button onclick="window.print()" class="scn flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i>列印 / PDF</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 sm:p-6 space-y-5">
+    <div class="rounded-lg border border-amber-700/40 bg-amber-950/30 px-4 py-2.5 text-[12px] text-amber-200 leading-relaxed">
+      <b>⚠️ 重要說明（侍其資本風控指引）：</b>此策略本質是「借台幣、買未避險美元債」的 <b>Carry Trade</b>，不是無風險套利；利差主要是承擔<b>匯率 + 存續期間 + 投等債利差 + 利率重設 + 再融資</b>風險的報酬。
+      本工具僅供試算與風控教育，不構成投資或授信建議；法規與稅率以主管機關最新公告為準（核對日 2026-12-07，詳見最下方來源 Dashboard）。
+    </div>
+
+    <!-- KPI -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="card"><div class="text-[11px] text-slate-400">月淨現金流（基準 → 壓力）</div>
+        <div id="k-net" class="text-xl font-black mono mt-1">-</div><div id="k-net-s" class="text-[11px] mono text-slate-400 mt-1">-</div></div>
+      <div class="card"><div class="text-[11px] text-slate-400">質押擔保維持率（壓力後）</div>
+        <div id="k-mr" class="text-xl font-black mono mt-1">-</div><div class="text-[11px] text-slate-400 mt-1">追繳 &lt;130% • 補足目標 166.7%</div></div>
+      <div class="card"><div class="text-[11px] text-slate-400">淨值（壓力後 / 自有資金）</div>
+        <div id="k-nw" class="text-xl font-black mono mt-1">-</div><div id="k-nw-s" class="text-[11px] mono text-slate-400 mt-1">-</div></div>
+      <div class="card"><div class="text-[11px] text-slate-400">銀行 DSR（月負債收支比）</div>
+        <div id="k-dsr" class="text-xl font-black mono mt-1">-</div><div class="text-[11px] text-slate-400 mt-1">常見門檻 50%~70%（各行內規）</div></div>
+      <div class="card"><div class="text-[11px] text-slate-400">增量 Carry（vs 只持有房子）</div>
+        <div id="k-carry" class="text-xl font-black mono mt-1">-</div><div id="k-carry-s" class="text-[11px] mono text-slate-400 mt-1">-</div></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- ===== 左：參數 ===== -->
+      <div id="controls" class="lg:col-span-5 card space-y-3">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="sliders" class="w-4 h-4 text-blue-400"></i>模型參數（灰字 = 預設值依據）</h2>
+
+        <div class="sec text-blue-400">一、房產與科目四（原屋週轉金）</div>
+        <div><div class="flex justify-between text-xs"><span class="lbl">房產價值（全額現金購入）</span><span id="l-house" class="mono">-</span></div>
+          <input type="range" id="house" min="500" max="5000" step="50" value="1000"></div>
+        <div><div class="flex justify-between text-xs"><span class="lbl">週轉金貸款成數 LTV（上限 80%）</span><span id="l-ltv" class="mono">-</span></div>
+          <input type="range" id="ltv" min="30" max="80" step="1" value="70">
+          <p class="text-[10px] text-slate-500">72-2 集中度壓力下，原屋融資實務多為 6~7 成；8 成屬少數專案。</p></div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div><label class="lbl">房貸利率 %（機動）</label><input class="inp mono" type="number" id="mrate" value="2.75" step="0.05"></div>
+          <div><label class="lbl">年期（本息攤還）</label><select class="inp" id="myears"><option value="20">20 年</option><option value="30" selected>30 年</option><option value="40">40 年</option></select></div>
+          <div><label class="lbl">寬限期（只繳息）</label><select class="inp" id="grace"><option value="0" selected>0 年（無）</option><option value="1">1 年</option><option value="2">2 年</option><option value="3">3 年</option><option value="5">5 年</option></select></div>
+          <div><label class="lbl">月租金（元）</label><input class="inp mono" type="number" id="rent" value="25000" step="500"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="lbl">空租月數/年</label><input class="inp mono" type="number" id="vac" value="1" step="0.5" min="0" max="12"></div>
+          <div><label class="lbl">租金年成長 %</label><input class="inp mono" type="number" id="rentg" value="1.0" step="0.5"></div>
+          <div><label class="lbl">房價年成長 %</label><input class="inp mono" type="number" id="houseg" value="0" step="0.5"></div>
+        </div>
+
+        <div class="sec text-amber-400">二、出租持有成本（取代舊版「租金 10%」）</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="lbl">房屋評定現值（萬）</label><input class="inp mono" type="number" id="hassess" value="80" step="5"></div>
+          <div><label class="lbl">房屋稅率 %（出租達標準 1.5~2.4）</label><input class="inp mono" type="number" id="htax" value="2.4" step="0.1"></div>
+          <div><label class="lbl">公告地價總額（萬）</label><input class="inp mono" type="number" id="lval" value="200" step="10"></div>
+          <div><label class="lbl">地價稅率 %（出租適用一般 1% 起）</label><input class="inp mono" type="number" id="ltax" value="1.0" step="0.1"></div>
+          <div><label class="lbl">綜所稅邊際稅率（租賃所得）</label><select class="inp" id="marg"><option value="0.05">5%</option><option value="0.12" selected>12%</option><option value="0.2">20%</option><option value="0.3">30%</option><option value="0.4">40%</option></select></div>
+          <div><label class="lbl">租賃必要費用率 %（財政部標準）</label><input class="inp mono" type="number" id="rexp" value="43" step="1"></div>
+          <div><label class="lbl">火險+地震險（元/年）</label><input class="inp mono" type="number" id="ins" value="3000" step="500"></div>
+          <div><label class="lbl">修繕攤提（元/年）</label><input class="inp mono" type="number" id="maint" value="15000" step="1000"></div>
+          <div><label class="lbl">房東負擔管理費（元/月）</label><input class="inp mono" type="number" id="mgmt" value="0" step="100"></div>
+        </div>
+
+        <div class="sec text-cyan-400">三、資金配置、一次性成本與閒置現金利率</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div><label class="lbl">流動準備金(萬)</label><input class="inp mono" type="number" id="reserve" value="30" step="5"></div>
+          <div><label class="lbl">代書/開辦(元)</label><input class="inp mono" type="number" id="misc" value="15000" step="1000"></div>
+          <div><label class="lbl">ETF手續費 %</label><input class="inp mono" type="number" id="fee" value="0.1425" step="0.01"></div>
+          <div><label class="lbl">閒置現金息 %</label><input class="inp mono" type="number" id="cashr" value="1.5" step="0.1"></div>
+        </div>
+        <p class="text-[10px] text-slate-500">抵押權設定規費自動計入；「閒置現金息」對稱套用於槓桿組與「只買房收租」對照組之累積正現金。</p>
+
+        <div class="sec text-emerald-400">四、第一層：長天期美債 ETF（台幣計價、未避險）</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="lbl">年化配息率 %（已扣內扣費用）</label><input class="inp mono" type="number" id="y1" value="4.5" step="0.05"></div>
+          <div><label class="lbl">有效存續期間（年）</label><input class="inp mono" type="number" id="d1" value="16.5" step="0.5"></div>
+        </div>
+        <label class="flex items-center gap-1.5 text-[11px] text-slate-300 pt-0.5 cursor-pointer">
+          <input type="checkbox" id="yroll" checked> 啟用 ETF 換債殖利率收斂（v2.3 校正：按當期美元市值 × 新殖利率計算）
+        </label>
+
+        <div class="sec text-purple-400 flex justify-between items-center"><span>五、第二層：券商不限用途借貸（質押）</span>
+          <label class="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer"><input type="checkbox" id="pon" checked> 啟用</label></div>
+        <div id="pbox" class="space-y-2">
+          <div><div class="flex justify-between text-xs"><span class="lbl">質押借款成數（佔一層市值）</span><span id="l-pltv" class="mono">-</span></div>
+            <input type="range" id="pltv" min="5" max="60" step="5" value="25">
+            <p class="text-[10px] text-slate-500">預設 25%（初始維持率 400%），與風控實務「質押 ≤ 25%」一致。</p></div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="lbl">借貸利率 %</label><input class="inp mono" type="number" id="prate" value="3.2" step="0.05"></div>
+            <div><label class="lbl">投等債配息率 %</label><input class="inp mono" type="number" id="y2" value="5.3" step="0.05"></div>
+            <div><label class="lbl">投等債存續期間</label><input class="inp mono" type="number" id="d2" value="7.0" step="0.5"></div>
+          </div>
+          <label class="flex items-center gap-1.5 text-[11px] text-slate-300 pt-1 cursor-pointer">
+            <input type="checkbox" id="pcollat"> 將二層投等債一併匯入整戶擔保品計算維持率（拉高維持率）
+          </label>
+        </div>
+
+        <div class="sec text-rose-400">六、壓力情境（同時作用於配息、市值、維持率、淨值、圖表）</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button class="scn" data-scn="base">基準</button>
+          <button class="scn" data-scn="y2022">2022 升息（近似）</button>
+          <button class="scn" data-scn="y2025">2025/5 台幣急升（近似）</button>
+          <button class="scn" data-scn="double">三殺：升息＋IG利差＋台幣升</button>
+        </div>
+        <div><div class="flex justify-between text-xs"><span class="lbl">美債無風險殖利率變動（bp）</span><span id="l-dy" class="mono">-</span></div>
+          <input type="range" id="dy" min="-100" max="300" step="5" value="0"></div>
+        <div><div class="flex justify-between text-xs"><span class="lbl">二層投等債信用利差擴大 ΔOAS（bp）</span><span id="l-doas2" class="mono">-</span></div>
+          <input type="range" id="doas2" min="-50" max="350" step="10" value="0"></div>
+        <div><div class="flex justify-between text-xs"><span class="lbl">USD/TWD 匯率變動 %（負值 = 台幣升值）</span><span id="l-fx" class="mono">-</span></div>
+          <input type="range" id="fx" min="-15" max="20" step="0.5" value="0"></div>
+        <div><div class="flex justify-between text-xs"><span class="lbl">房貸 + 質押利率上升（百分點）</span><span id="l-dr" class="mono">-</span></div>
+          <input type="range" id="dr" min="0" max="3" step="0.125" value="0"></div>
+
+        <div class="sec text-sky-400">七、銀行收入認列（DSR）</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="lbl">其他薪資月收入（元）</label><input class="inp mono" type="number" id="salary" value="0" step="5000"></div>
+          <div><label class="lbl">租金/配息認列折數 %（各行 60~80）</label><input class="inp mono" type="number" id="recog" value="70" step="5"></div>
+        </div>
+      </div>
+
+      <!-- ===== 右：結果 ===== -->
+      <div class="lg:col-span-7 space-y-5">
+        <div class="card">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+            <h2 id="cf-title" class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4 text-emerald-400"></i>每月現金流對帳（本息攤還期）</h2>
+            <span id="cf-grace-badge" class="badge bg-blue-500/15 text-blue-300 border-blue-500/30 hidden">-</span>
+          </div>
+          <div class="row text-[11px] text-slate-400 font-semibold"><span>項目</span><span class="text-right">基準</span><span class="text-right">壓力後</span></div>
+          <div id="cf-rows"></div>
+          <div id="cf-grace-box" class="mt-2 pt-2 border-t border-slate-800 hidden"></div>
+          <p class="text-[10px] text-slate-500 mt-2">註：配息依匯率換算台幣；ETF 配息率短期不隨殖利率即時調整，殖利率與投等債利差衝擊反映在市值。房貸還本同步減少負債，故另列「月淨值增加」。</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="card space-y-2">
+            <div class="flex justify-between items-center">
+              <h3 class="text-xs font-bold text-slate-200 flex items-center gap-2"><i data-lucide="shield-alert" class="w-4 h-4 text-amber-400"></i>質押維持率與追繳</h3>
+              <span id="m-badge" class="badge">-</span></div>
+            <div class="relative w-full h-3 bg-slate-950 rounded-full border border-slate-800 overflow-hidden"><div id="m-fill" class="h-full"></div>
+              <div class="absolute top-0 h-full w-px bg-rose-500" style="left:15%"></div>
+              <div class="absolute top-0 h-full w-px bg-amber-400" style="left:20%"></div>
+              <div class="absolute top-0 h-full w-px bg-emerald-400" style="left:33.3%"></div></div>
+            <div class="relative h-4 text-[9px] mono text-slate-500">
+              <span class="absolute" style="left:0">100%</span><span class="absolute text-rose-400" style="left:12%">130</span>
+              <span class="absolute text-amber-400" style="left:19%">140</span><span class="absolute text-emerald-400" style="left:30%">166.7</span>
+              <span class="absolute right-0">300%+</span></div>
+            <div id="m-info" class="text-[11.5px] space-y-1"></div>
+          </div>
+
+          <div class="card space-y-2">
+            <h3 class="text-xs font-bold text-slate-200 flex items-center gap-2"><i data-lucide="scale" class="w-4 h-4 text-purple-400"></i>淨值、槓桿與準備金 Runway</h3>
+            <div id="nw-info" class="text-[11.5px] space-y-1"></div>
+          </div>
+
+          <div class="card space-y-2">
+            <h3 class="text-xs font-bold text-slate-200 flex items-center gap-2"><i data-lucide="percent" class="w-4 h-4 text-cyan-400"></i>增量 Carry 與損益兩平</h3>
+            <div id="carry-info" class="text-[11.5px] space-y-1"></div>
+          </div>
+
+          <div class="card space-y-2">
+            <h3 class="text-xs font-bold text-slate-200 flex items-center gap-2"><i data-lucide="landmark" class="w-4 h-4 text-sky-400"></i>銀行 DSR 與海外所得稅務檢核</h3>
+            <div id="dsr-info" class="text-[11.5px] space-y-1"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+            <h3 id="chart-title" class="text-xs font-bold text-slate-200 flex items-center gap-2"><i data-lucide="line-chart" class="w-4 h-4 text-blue-400"></i>長期淨值軌跡（含「只買房收租」無槓桿對照線）</h3>
+            <span class="text-[10px] text-slate-500">v2.3：換債配息按當期 NAV 計算、正現金依閒置利率計息、負現金計融資成本</span></div>
+          <div class="h-72"><canvas id="chart"></canvas></div>
+        </div>
+
+        <div id="hm-card" class="card space-y-2.5 noprint">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-slate-200 flex items-center gap-2"><i data-lucide="grid" class="w-4 h-4 text-rose-400"></i>殖利率 × 匯率 雙維度壓力測試熱力矩陣</h3>
+              <p class="text-[10px] text-slate-400 mt-0.5">點擊任一格即可直接將該「殖利率變動 × 匯率變動」套用至上方主模擬器</p>
+            </div>
+            <div class="flex gap-1">
+              <button class="scn hm-btn border-blue-500 text-blue-300" data-hm="mr">維持率 %</button>
+              <button class="scn hm-btn" data-hm="nw">淨值損益 (萬)</button>
+              <button class="scn hm-btn" data-hm="cf">月淨現金流</button>
+            </div>
+          </div>
+          <div id="hm-wrap" class="overflow-x-auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase 3：2020-2025 歷史真實債災回測 & 500 路徑蒙地卡羅壓力模擬 -->
+    <section id="phase3-sec" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="card space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="history" class="w-4 h-4 text-amber-400"></i>2020~2025 歷史真實債災回測（00679B / 美債 20Y 實測）</h2>
+            <p class="text-[10.5px] text-slate-400">依 FRED 20Y 殖利率、USD/TWD 匯率、投等債 OAS 與台灣央行歷次升息實測維持率與月現金流</p>
+          </div>
+          <select id="bt-start" class="inp !w-auto font-semibold">
+            <option value="2020" selected>2020底 債市最高點進場（最嚴苛）</option>
+            <option value="2021">2021底 暴力升息前夕進場</option>
+            <option value="2022">2022底 升息中段進場</option>
+          </select>
+        </div>
+        <div id="bt-summary" class="grid grid-cols-3 gap-2"></div>
+        <div class="overflow-x-auto"><table class="src w-full text-[11px] mono"><thead class="text-slate-400 text-left"><tr>
+          <th>年度 / 央行升息</th><th class="text-right">20Y殖利率(峰)</th><th class="text-right">USD/TWD</th><th class="text-right">一層市值</th><th class="text-right">當年月淨現金流</th><th class="text-right">最低維持率</th><th class="text-right">狀態</th>
+        </tr></thead><tbody id="bt-body"></tbody></table></div>
+      </div>
+
+      <div class="card space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="dices" class="w-4 h-4 text-purple-400"></i>蒙地卡羅隨機路徑壓力模擬（500 路徑 × 季度監控）</h2>
+            <p class="text-[10.5px] text-slate-400">含隨機漫步匯率、15% 負相關黑天鵝、二層 IG 利差衝擊、觸發 &lt;130% 強制減倉與剩餘本金機動重算</p>
+          </div>
+          <button id="btn-mc" class="scn flex items-center gap-1 border-purple-500/40 text-purple-300"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>重新抽樣 500 路徑</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="lbl">殖利率年波動 σ_y（bp/年，歷史約 85）</label><input class="inp mono" type="number" id="mcsy" value="85" step="5"></div>
+          <div><label class="lbl">USD/TWD 年波動 σ_fx（%/年，歷史約 6.0）</label><input class="inp mono" type="number" id="mcsfx" value="6.0" step="0.5"></div>
+        </div>
+        <div id="mc-kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        <div id="mc-info" class="text-[11.5px] space-y-1.5 pt-1"></div>
+      </div>
+    </section>
+
+    <!-- 法規重點（已校正） -->
+    <div id="rules" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+    <!-- 來源 Dashboard -->
+    <section id="sources" class="card space-y-4">
+      <h2 class="text-base font-bold text-white flex items-center gap-2"><i data-lucide="book-open-check" class="w-5 h-5 text-emerald-400"></i>來源證明 Dashboard（核對日 2026-12-07）</h2>
+      <p class="text-[11.5px] text-slate-400 leading-relaxed">每條規則標示驗證等級：<span class="badge text-emerald-300 border-emerald-600/40">法規條文</span>
+        <span class="badge text-sky-300 border-sky-600/40">官方資料</span> <span class="badge text-amber-300 border-amber-600/40">實務慣例</span>
+        <span class="badge text-slate-300 border-slate-600/40">模型假設</span>。連結指向官方入口或全國法規資料庫查詢頁，申辦前請以銀行／券商最新書面契約為準。</p>
+      <div class="overflow-x-auto"><table class="src w-full"><thead class="text-slate-400 text-left"><tr>
+        <th>#</th><th>主題</th><th>本網站採用的規則 / 數值</th><th>來源</th><th>等級</th></tr></thead><tbody id="src-body"></tbody></table></div>
+
+      <h3 class="text-sm font-bold text-white pt-2">預設參數與假設（皆可在左側修改）</h3>
+      <div class="overflow-x-auto"><table class="src w-full"><thead class="text-slate-400 text-left"><tr>
+        <th>參數</th><th>預設值</th><th>依據 / 如何核對</th></tr></thead><tbody id="asm-body"></tbody></table></div>
+
+      <h3 class="text-sm font-bold text-white pt-2">v1 → v2.3 機構校正紀錄</h3>
+      <div class="overflow-x-auto"><table class="src w-full"><thead class="text-slate-400 text-left"><tr>
+        <th>#</th><th>舊版問題</th><th>v2.3 校正方案</th></tr></thead><tbody id="fix-body"></tbody></table></div>
+
+      <h3 class="text-sm font-bold text-white pt-2">舊版流傳 PDF 劇本常見誤區（請以本系統與官方條文為準）</h3>
+      <ul id="pdf-body" class="list-disc pl-5 text-[11.5px] text-slate-300 space-y-1"></ul>
+    </section>
+  </main>
+
+  <footer class="text-center text-xs text-slate-500 py-6 border-t border-slate-900 space-y-1">
+    <div><b class="text-slate-300">侍其資本 SHAKYA CAPITAL</b> • 科目四房貸 × 美元長債 Carry 模型 v2.3 機構校正版</div>
+    <div>僅供試算與風控教育，非投資或授信建議 • <a href="https://simonshih78.github.io/" class="text-blue-400 hover:underline">返回研究總目錄 ↗</a></div>
+  </footer>
+  <script src="js/sources.js?v=2.3"></script>
+  <script src="js/model.js?v=2.3"></script>
+</body>
+</html>
